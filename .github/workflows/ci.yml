@@ -78,7 +78,7 @@ jobs:
 
   ui-tests:
     name: UI Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [backend, frontend]
     env:
       # Set REACT_APP_WEB_BASE_URL as a repository variable to point Playwright
