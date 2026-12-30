@@ -31,7 +31,26 @@ jobs:
         run: dotnet format src/api/Restoplan.Api.sln --verify-no-changes --verbosity normal
 
       - name: Run unit tests
-        run: dotnet test src/api/Restoplan.Api.sln --no-build --configuration Release --verbosity normal
+        run: |
+          dotnet test src/api/Restoplan.Api.sln --no-build --configuration Release --verbosity normal --logger trx --results-directory "$RUNNER_TEMP/backend-test-results"
+          python3 -c '
+          import glob
+          import os
+          import sys
+          import xml.etree.ElementTree as ET
+
+          results_directory = os.path.join(os.environ["RUNNER_TEMP"], "backend-test-results")
+          files = glob.glob(os.path.join(results_directory, "**", "*.trx"), recursive=True)
+          executed = sum(
+              int(node.attrib.get("executed", "0"))
+              for file in files
+              for node in ET.parse(file).getroot().iter()
+              if node.tag.endswith("Counters")
+          )
+          print(f"Backend tests executed: {executed}")
+          if not files or executed < 1:
+              sys.exit("No backend tests were executed.")
+          '
 
       - name: Publish
         run: dotnet publish src/api/Restoplan.Api.csproj --no-restore --no-build --configuration Release --output ./publish/api
