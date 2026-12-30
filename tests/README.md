@@ -10,6 +10,8 @@ The endpoint it hits will be discovered in this order:
 1. Value of `REACT_APP_WEB_BASE_URL` found in default .azure environment
 1. Defaults to `http://localhost:3000`
 
+Use Node.js 26 LTS with npm, as specified by the repository's root `.nvmrc`.
+
 To run the tests:
 
 1. CD to /tests

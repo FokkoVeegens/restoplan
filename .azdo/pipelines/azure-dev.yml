@@ -19,6 +19,12 @@ steps:
       packageType: sdk
       version: 10.0.x
 
+  - task: UseNode@1
+    displayName: Install Node.js
+    inputs:
+      versionSource: fromFile
+      versionFilePath: .nvmrc
+
   - task: setup-azd@0 
     displayName: Install azd
 

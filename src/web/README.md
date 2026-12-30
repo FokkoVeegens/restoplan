@@ -4,6 +4,8 @@ This is a [Create React App](https://github.com/facebook/create-react-app) based
 
 ## Setup
 
+Use Node.js 26 LTS with npm, as specified by the repository's root `.nvmrc`.
+
 Create a `.env` file within the base of the `reactd-fluent` folder with the following configuration:
 
 - `VITE_API_BASE_URL` - Base URL for all api requests, (ex: `http://localhost:3100`)

@@ -20,10 +20,12 @@ The following prerequisites are required to use this application. Please ensure 
 
 - [Azure Developer CLI](https://aka.ms/azd-install)
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) - for the API backend; use SDK 10.0.405 or a later .NET 10 servicing release
-- [Node.js with npm (18.17.1+)](https://nodejs.org/) - for the Web frontend
+- [Node.js 26 LTS with npm](https://nodejs.org/) - for the web frontend and Playwright tests
 - [Azure Cosmos DB emulator](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-develop-emulator?tabs=windows%2Ccsharp&pivots=api-mongodb)
 
 The repository selects .NET SDK 10.0.405 or a later .NET 10 SDK via `global.json`. Keep the SDK and the Azure App Service .NET 10 runtime updated to the latest servicing patch.
+
+Use the latest Node.js 26 LTS patch locally. The root `.nvmrc` selects Node 26 for compatible version managers (for example, run `nvm use` from the repository root). CI, the development container, the Docker build, and Azure App Service use the same major version.
 
 ### Running locally
 
