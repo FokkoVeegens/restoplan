@@ -33,8 +33,5 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.62.1",
     "vite": "^8.4.6"
-  },
-  "overrides": {
-    "rolldown": "~1.1.3"
   }
 }
