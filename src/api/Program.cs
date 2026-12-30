@@ -63,7 +63,7 @@ for (var attempt = 1; attempt <= maxInitAttempts; attempt++)
     {
         await cosmosClient.CreateDatabaseIfNotExistsAsync(databaseName);
         var database = cosmosClient.GetDatabase(databaseName);
-        await database.CreateContainerIfNotExistsAsync("RestoplanProject", "/id");
+        await database.CreateContainerIfNotExistsAsync("RestoplanProject", "/ownerId");
         break;
     }
     catch (Exception) when (attempt < maxInitAttempts)

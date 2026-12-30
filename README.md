@@ -19,7 +19,7 @@ Let's jump in and get this up and running in Azure. When you are finished, you w
 The following prerequisites are required to use this application. Please ensure that you have them all installed locally.
 
 - [Azure Developer CLI](https://aka.ms/azd-install)
-- [.NET SDK 8.0](https://dotnet.microsoft.com/download/dotnet/8.0) - for the API backend
+- [.NET SDK 9.0](https://dotnet.microsoft.com/download/dotnet/9.0) - for the API backend
 - [Node.js with npm (18.17.1+)](https://nodejs.org/) - for the Web frontend
 - [Azure Cosmos DB emulator](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-develop-emulator?tabs=windows%2Ccsharp&pivots=api-mongodb)
 
@@ -93,34 +93,14 @@ If you prefer to set up manually instead of using the setup script:
 1. Clone this repository
 1. Start the Cosmos DB emulator: `. "C:\Program Files\Azure Cosmos DB Emulator\Microsoft.Azure.Cosmos.Emulator.exe"`
 1. Wait until the browser pops up with the emulator UI (https://localhost:8081/_explorer/index.html)
-1. Ensure your `appsettings.Development.json` file looks like this (note the key is no longer present):
+1. Ensure your `appsettings.Development.json` file contains the local Cosmos DB Emulator settings (the key below is the fixed, public, well-known emulator key — not a secret):
     ```json
     {
-      "Logging": {
-        "LogLevel": {
-          "Default": "Information",
-          "Microsoft.AspNetCore": "Warning"
-        }
-      },
       "AZURE_COSMOS_ENDPOINT": "https://localhost:8081",
+      "AZURE_COSMOS_KEY": "C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw==",
       "AZURE_COSMOS_DATABASE_NAME": "restoplan"
     }
     ```
-1. Set the Cosmos DB key using dotnet user-secrets (recommended):
-    ```bash
-    cd src/api
-    dotnet user-secrets set "AZURE_COSMOS_KEY" "C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw=="
-    ```
-    
-    Alternatively, you can set it as an environment variable:
-    - On Windows (PowerShell):
-      ```powershell
-      $env:AZURE_COSMOS_KEY = "C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw=="
-      ```
-    - On Linux/macOS:
-      ```bash
-      export AZURE_COSMOS_KEY="C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw=="
-      ```
 1. Create a new database using the emulator UI with the name `restoplan` (all defaults)
 1. Install web dependencies: `cd src/web && npm install`
 1. Build the API: `cd src/api && dotnet build`
@@ -132,16 +112,16 @@ If you prefer to set up manually instead of using the setup script:
 - If you get `command 'azure-dev.commands.getDotEnvFilePath' not found` error:
   - This is normal if you don't have the Azure Developer CLI extension installed
   - The configurations have been updated to work without this extension
-  - Environment variables are handled via dotnet user-secrets instead
+  - Local settings are handled via `appsettings.Development.json` instead
 
 **Cosmos DB Emulator Issues**
 - If the emulator fails to start, try running it as Administrator
 - The emulator can take 1-2 minutes to fully initialize
-- Default emulator key is already configured in user secrets
+- The default emulator key is already configured in `appsettings.Development.json`
 
 **API Issues**
 - Make sure the Cosmos DB emulator is running before starting the API
-- The API uses user secrets for the Cosmos DB key (already configured)
+- The API reads the Cosmos DB key from `appsettings.Development.json` (already configured)
 - Check that the `restoplan` database exists in the emulator
 - **Port conflicts**: If you get "address already in use" errors:
   - Run the "Clean Up Ports" task from VS Code (Ctrl+Shift+P → Tasks: Run Task → Clean Up Ports)
@@ -168,7 +148,7 @@ The following are already configured for local development:
 **API (appsettings.Development.json)**
 - `AZURE_COSMOS_ENDPOINT`: https://localhost:8081
 - `AZURE_COSMOS_DATABASE_NAME`: restoplan
-- `AZURE_COSMOS_KEY`: Set via dotnet user-secrets
+- `AZURE_COSMOS_KEY`: The well-known Cosmos DB Emulator key (set in `appsettings.Development.json`)
 
 **Web Frontend**
 - `VITE_API_BASE_URL`: http://localhost:3100 (set via task configuration)
@@ -213,7 +193,7 @@ This template is structured to follow the [Azure Developer CLI](https://aka.ms/a
 
 #### Project Structure
 
-- `src/api/` - C# .NET 8 Web API
+- `src/api/` - C# .NET 9 Web API
 - `src/web/` - React + Vite frontend  
 - `infra/` - Azure Bicep infrastructure templates
 - `.vscode/` - VS Code configuration (tasks, launch configs)

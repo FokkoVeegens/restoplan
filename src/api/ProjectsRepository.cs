@@ -13,19 +13,19 @@ public class ProjectsRepository
         _projectsCollection = database.GetContainer("RestoplanProject");
     }
 
-    public async Task<IEnumerable<RestoplanProject>> GetProjectsAsync(int? skip, int? batchSize)
+    public async Task<IEnumerable<RestoplanProject>> GetProjectsAsync(string ownerId, int? skip, int? batchSize)
     {
         return await ToListAsync(
-            _projectsCollection.GetItemLinqQueryable<RestoplanProject>(),
+            _projectsCollection.GetItemLinqQueryable<RestoplanProject>(requestOptions: new QueryRequestOptions { PartitionKey = new PartitionKey(ownerId) }),
             skip,
             batchSize);
     }
 
-    public async Task<RestoplanProject?> GetProjectAsync(string projectId)
+    public async Task<RestoplanProject?> GetProjectAsync(string ownerId, string projectId)
     {
         try
         {
-            var response = await _projectsCollection.ReadItemAsync<RestoplanProject>(projectId, new PartitionKey(projectId));
+            var response = await _projectsCollection.ReadItemAsync<RestoplanProject>(projectId, new PartitionKey(ownerId));
             return response?.Resource;
         }
         catch (CosmosException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
@@ -34,20 +34,20 @@ public class ProjectsRepository
         }
     }
 
-    public async Task DeleteProjectAsync(string projectId)
+    public async Task DeleteProjectAsync(string ownerId, string projectId)
     {
-        await _projectsCollection.DeleteItemAsync<RestoplanProject>(projectId, new PartitionKey(projectId));
+        await _projectsCollection.DeleteItemAsync<RestoplanProject>(projectId, new PartitionKey(ownerId));
     }
 
     public async Task AddProjectAsync(RestoplanProject project)
     {
         project.Id = Guid.NewGuid().ToString("N");
-        await _projectsCollection.UpsertItemAsync(project, new PartitionKey(project.Id));
+        await _projectsCollection.UpsertItemAsync(project, new PartitionKey(project.OwnerId));
     }
 
     public async Task UpdateProjectAsync(RestoplanProject project)
     {
-        await _projectsCollection.ReplaceItemAsync(project, project.Id, new PartitionKey(project.Id));
+        await _projectsCollection.ReplaceItemAsync(project, project.Id, new PartitionKey(project.OwnerId));
     }
 
     private async Task<List<T>> ToListAsync<T>(IQueryable<T> queryable, int? skip, int? batchSize)
