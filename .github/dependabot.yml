@@ -10,43 +10,49 @@ updates:
     schedule:
       interval: "daily"
     groups:
-      nuget-version-updates:
+      nuget-minor-patch:
         applies-to: "version-updates"
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
   - package-ecosystem: "npm"
     directory: "/src/web"
     schedule:
       interval: "daily"
     groups:
-      npm-version-updates:
+      npm-web-minor-patch:
         applies-to: "version-updates"
         patterns:
           - "*"
+        # Pre-1.0 minor releases may contain breaking changes.
+        exclude-patterns:
+          - "eslint-plugin-react-refresh"
+        update-types:
+          - "minor"
+          - "patch"
+  - package-ecosystem: "npm"
+    directory: "/tests"
+    schedule:
+      interval: "daily"
+    groups:
+      npm-tests-minor-patch:
+        applies-to: "version-updates"
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
   - package-ecosystem: "devcontainers"
     directory: "/.devcontainer"
     schedule:
       interval: "daily"
-    groups:
-      devcontainer-version-updates:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "daily"
-    groups:
-      github-actions-version-updates:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
   - package-ecosystem: "docker"
     directory: "/src/web"
     schedule:
       interval: "daily"
-    groups:
-      docker-version-updates:
-        applies-to: "version-updates"
-        patterns:
-          - "*"
