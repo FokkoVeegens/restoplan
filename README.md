@@ -19,9 +19,11 @@ Let's jump in and get this up and running in Azure. When you are finished, you w
 The following prerequisites are required to use this application. Please ensure that you have them all installed locally.
 
 - [Azure Developer CLI](https://aka.ms/azd-install)
-- [.NET SDK 8.0](https://dotnet.microsoft.com/download/dotnet/8.0) - for the API backend
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) - for the API backend; use SDK 10.0.405 or a later .NET 10 servicing release
 - [Node.js with npm (18.17.1+)](https://nodejs.org/) - for the Web frontend
 - [Azure Cosmos DB emulator](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-develop-emulator?tabs=windows%2Ccsharp&pivots=api-mongodb)
+
+The repository selects .NET SDK 10.0.405 or a later .NET 10 SDK via `global.json`. Keep the SDK and the Azure App Service .NET 10 runtime updated to the latest servicing patch.
 
 ### Running locally
 
@@ -213,7 +215,7 @@ This template is structured to follow the [Azure Developer CLI](https://aka.ms/a
 
 #### Project Structure
 
-- `src/api/` - C# .NET 8 Web API
+- `src/api/` - C# .NET 10 Web API
 - `src/web/` - React + Vite frontend  
 - `infra/` - Azure Bicep infrastructure templates
 - `.vscode/` - VS Code configuration (tasks, launch configs)

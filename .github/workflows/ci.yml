@@ -19,7 +19,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: '10.0.x'
 
       - name: Restore dependencies
         run: dotnet restore src/api/Restoplan.Api.sln --locked-mode
@@ -100,7 +100,7 @@ jobs:
         if: vars.REACT_APP_WEB_BASE_URL == ''
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: '10.0.x'
 
       - name: Download backend artifact
         if: vars.REACT_APP_WEB_BASE_URL == ''
