@@ -386,6 +386,29 @@ paths:
           description: Restoplan items updated
         400:
           description: Update request is invalid
+  /health/ready:
+    get:
+      operationId: GetReadiness
+      summary: Reports whether the API and its required storage are ready to serve requests
+      description: Anonymous probe. Returns only the status text and never includes project data or error details.
+      tags:
+        - Health
+      security: []
+      responses:
+        200:
+          description: Storage is available
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Healthy
+        503:
+          description: Storage is unavailable
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Unhealthy
   /projects:
     get:
       operationId: GetProjects

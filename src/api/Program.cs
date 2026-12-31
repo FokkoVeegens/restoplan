@@ -1,6 +1,4 @@
 using Azure.Identity;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.Identity.Web;
 using Microsoft.Azure.Cosmos;
 using Restoplan.Api;
 
@@ -8,21 +6,13 @@ var credential = new DefaultAzureCredential();
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton<ProjectsRepository>();
+builder.Services.AddRestoplanReadinessChecks();
 
 // Register authentication and authorization
 var disableAuth = builder.Configuration.GetValue<bool>("DisableAuth");
 if (!disableAuth)
 {
-    builder.Services
-        .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-        .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"));
-
-    builder.Services.AddAuthorization(options =>
-    {
-        options.AddPolicy("ApiScope", policy =>
-            policy.RequireAuthenticatedUser()
-                  .RequireClaim("http://schemas.microsoft.com/identity/claims/scope", "access_as_user"));
-    });
+    builder.Services.AddRestoplanAuthorization(builder.Configuration);
 }
 
 var cosmosEndpoint = builder.Configuration["AZURE_COSMOS_ENDPOINT"];
@@ -136,9 +126,5 @@ app.UseStaticFiles(new StaticFileOptions
     ServeUnknownFileTypes = true,
 });
 
-var projects = app.MapGroup("/projects").MapRestoplanApi();
-if (!disableAuth)
-{
-    projects.RequireAuthorization("ApiScope");
-}
+app.MapRestoplanEndpoints(requireAuthorization: !disableAuth);
 app.Run();

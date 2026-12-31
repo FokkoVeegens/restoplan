@@ -147,13 +147,17 @@ $passed = $wwwAuthHeader -and $wwwAuthHeader.Contains("error=") -and $wwwAuthHea
 Write-TestResult "Error description in response" $passed "error in WWW-Authenticate" $wwwAuthHeader
 
 # ============================================================================
-# Test 3: Swagger UI is accessible anonymously
+# Test 3: Swagger UI and readiness check are accessible anonymously
 # ============================================================================
-Write-TestHeader "Test 3: Swagger UI is accessible (anonymous)"
+Write-TestHeader "Test 3: Swagger UI and readiness check are accessible (anonymous)"
 
 $result = Test-Endpoint "$ApiUrl/index.html"
 $passed = $result.StatusCode -in @(200, 301)
 Write-TestResult "Swagger UI root accessible" $passed "200 or 301" $result.StatusCode
+
+$result = Invoke-WebRequest "$ApiUrl/health/ready" -SkipHttpErrorCheck -TimeoutSec 15
+$passed = $result.StatusCode -eq 200 -and $result.Content -eq "Healthy"
+Write-TestResult "GET /health/ready without token returns only status" $passed "200 Healthy" "$($result.StatusCode) $($result.Content)"
 
 # ============================================================================
 # Test 4: CORS is restricted to known origins

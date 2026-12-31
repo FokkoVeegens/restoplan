@@ -13,6 +13,12 @@ public class ProjectsRepository
         _projectsCollection = database.GetContainer("RestoplanProject");
     }
 
+    // Reads container metadata only, so the readiness probe never touches project items.
+    public virtual async Task CheckAvailabilityAsync(CancellationToken cancellationToken)
+    {
+        await _projectsCollection.ReadContainerAsync(cancellationToken: cancellationToken);
+    }
+
     public async Task<IEnumerable<RestoplanProject>> GetProjectsAsync(string ownerId, int? skip, int? batchSize)
     {
         return await ToListAsync(

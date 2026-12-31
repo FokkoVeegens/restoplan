@@ -176,14 +176,39 @@ jobs:
       - name: Wait for services to be ready
         if: vars.REACT_APP_WEB_BASE_URL == ''
         run: |
-          echo "Waiting for backend API to return HTTP 200..."
-          # Require a 200 response to ensure Cosmos DB is actually ready and serving data,
-          # not just that the HTTP server is up (which would pass even on a 500 error).
-          timeout 120 bash -c 'until [ "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3100/projects)" = "200" ]; do sleep 2; done' || \
-            { echo "Backend did not start. Log:"; cat /tmp/api.log; exit 1; }
+          echo "Waiting for backend API readiness check..."
+          # /health/ready is anonymous and returns only "Healthy"/"Unhealthy". It returns 200 only
+          # when Cosmos DB is reachable, so we never need to read project data to detect readiness.
+          timeout 120 bash -c 'until [ "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3100/health/ready)" = "200" ]; do sleep 2; done' || \
+            { echo "Backend did not become ready. Log:"; cat /tmp/api.log; exit 1; }
           echo "Waiting for frontend..."
           timeout 30 bash -c 'until curl -s http://localhost:3000 > /dev/null 2>&1; do sleep 2; done'
           echo "All services ready"
+
+      - name: Verify anonymous requests cannot read projects when auth is enabled
+        if: vars.REACT_APP_WEB_BASE_URL == ''
+        working-directory: ./publish/api
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://localhost:3101
+          DisableAuth: 'false'
+          AZURE_COSMOS_ENDPOINT: https://localhost:8081
+          AZURE_COSMOS_DATABASE_NAME: restoplan
+          # Well-known public key for the Azure Cosmos DB Linux emulator - not a secret
+          AZURE_COSMOS_KEY: C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw==
+        run: |
+          dotnet Restoplan.Api.dll > /tmp/api-auth.log 2>&1 &
+          api_pid=$!
+          trap 'kill $api_pid 2>/dev/null || true' EXIT
+          timeout 120 bash -c 'until [ "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3101/health/ready)" = "200" ]; do sleep 2; done' || \
+            { echo "Auth-enabled API did not become ready. Log:"; cat /tmp/api-auth.log; exit 1; }
+          for path in /projects /projects/any-project-id; do
+            status=$(curl -s -o /tmp/anon-body.txt -w "%{http_code}" "http://localhost:3101$path")
+            if [ "$status" != "401" ] || [ -s /tmp/anon-body.txt ]; then
+              echo "Expected empty 401 for anonymous GET $path, got $status:"; cat /tmp/anon-body.txt; exit 1
+            fi
+            echo "Anonymous GET $path -> 401"
+          done
 
       - name: Install dependencies
         run: npm ci
@@ -198,6 +223,14 @@ jobs:
         working-directory: tests
         env:
           REACT_APP_WEB_BASE_URL: http://localhost:3000
+
+      - name: Verify readiness fails when storage is unavailable
+        if: vars.REACT_APP_WEB_BASE_URL == ''
+        run: |
+          docker stop cosmos-emulator
+          timeout 60 bash -c 'until [ "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3100/health/ready)" = "503" ]; do sleep 2; done' || \
+            { echo "Readiness did not report 503 after stopping storage. Log:"; cat /tmp/api.log; exit 1; }
+          echo "Readiness -> 503 with storage unavailable"
 
       - name: Upload Playwright report
         if: always()
