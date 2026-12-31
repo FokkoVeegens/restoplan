@@ -1,69 +1,31 @@
 # Restoplan Application Tests
 
-The included [Playwright](https://playwright.dev/) smoke test will hit the Restoplan app web endpoint, create, and delete an item.
+The [Playwright](https://playwright.dev/) smoke tests create and delete projects in the browser. The local and authenticated runs are separate.
 
-## Run Tests
+## Local fixed-owner smoke (no authentication)
 
-The endpoint it hits will be discovered in this order:
-
-1. Value of `REACT_APP_WEB_BASE_URL` environment variable
-1. Value of `REACT_APP_WEB_BASE_URL` found in default .azure environment
-1. Defaults to `http://localhost:3000`
-
-Use Node.js 26 LTS with npm, as specified by the repository's root `.nvmrc`.
-
-To run the tests:
-
-1. CD to /tests
-1. Run `npm i && npx playwright install`
-1. Run `npx playwright test`
-
-You can use the `--headed` flag to open a browser when running the tests.
-
-## Debug Tests
-
-Add the `--debug` flag to run with debugging enabled. You can find out more info here: https://playwright.dev/docs/next/test-cli#reference
-
-```bash
-npx playwright test --debug
-```
-
-More debugging references: https://playwright.dev/docs/debug and https://playwright.dev/docs/trace-viewer
-
-## Phase 2: Authentication Tests
-
-Once Phase 2 (JWT Bearer authentication) is implemented, use the automated authentication tests:
-
-### Quick Start
+Start the local stack with the **Start API and Web** VS Code task and set `DisableAuth=true` in the API's development settings. Use Node.js 26 and run from `tests`. Install dependencies and Chromium only on first setup or when the required versions change:
 
 ```powershell
-# Run all automated Phase 2 authentication tests
-./phase2-auth-tests.ps1
-
-# Or use VS Code task: Ctrl+Shift+P > "Tasks: Run Task" > "Test Phase 2 Auth (Automated)"
+npm ci
+npx playwright install chromium
 ```
 
-### Test Coverage
+Run `npx playwright test` for the local check.
 
-The automated test suite validates:
-- ✅ Requests without token get `401 Unauthorized`
-- ✅ Invalid tokens are rejected
-- ✅ Swagger UI is accessible anonymously
-- ✅ CORS is properly enforced
-- ✅ Azure AD configuration is correct
+The defaults are `http://localhost:5173` for the web app and `http://localhost:3100` for the API. Override these with `REACT_APP_WEB_BASE_URL` and `VITE_API_BASE_URL` if needed. Use `--headed` or `--debug` to inspect the local run. The test verifies the `local-test-user` owner; a pass is not authentication evidence.
 
-### Manual Token Testing
+## Authenticated browser smoke (CI)
 
-For testing with real tokens from the External ID tenant:
+The **Authenticated Browser Smoke** CI job runs `npx playwright test --config playwright.auth.config.ts` against the built app and a fresh Cosmos DB emulator. It starts the API with `DisableAuth=false` and points its normal JWT bearer validation at an HTTPS issuer on the runner. The issuer generates a fresh signing key and two short-lived test identities per run; it uses no Entra accounts or secrets. Do not configure this issuer in deployed environments.
 
-1. Start API: `dotnet run` from `src/api/`
-2. Open Swagger UI: `http://localhost:3100/`
-3. Click "Authorize" button and sign in with email OTP
-4. Use the acquired token to test endpoints:
-   ```bash
-   curl http://localhost:3100/projects \
-     -H "Authorization: Bearer <token>"
-   # Expect: 200 OK
-   ```
+The test rejects anonymous and invalid-token requests on the same API the browser uses, then creates, lists, and deletes projects in two separate browser contexts. It checks that each project belongs to the identity that created it, that each identity only lists its own projects, and that direct cross-owner reads return `404`. The web app does not have a sign-in flow yet: Playwright attaches the bearer tokens only to project requests to the local CI API. This covers authenticated browser-to-API behavior, not interactive Entra sign-in.
 
-See [Phase 2 Testing Guide](../docs/PHASE2_API_AUTH.md) for complete details.
+The authenticated config requires `SMOKE_IDENTITIES_PATH` and fails if identities are missing or not distinct. CI also fails if no authenticated test passed or if any authenticated test was skipped.
+
+## Manual API checks
+
+- From the repository root, run `pwsh -File tests/phase2-auth-tests.ps1` with authentication enabled to check anonymous and invalid-token behavior. Add `-UseRealToken` to require a successful request with a real External ID token.
+- `pwsh -File tests/phase3-isolation-tests.ps1` runs the fixed-owner smoke only. To run the separate authenticated isolation checks, restart the API with `DisableAuth=false` and use `-UseRealTokens` with two distinct External ID users. Missing tokens fail the requested authenticated checks.
+
+See the [Phase 2 Testing Guide](../docs/PHASE2_API_AUTH.md) for manual sign-in details.

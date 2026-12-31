@@ -4,11 +4,8 @@
 Automated tests for Phase 3 per-user data isolation.
 
 .DESCRIPTION
-Validates that:
-- DisableAuth mode: CRUD works end-to-end and all items land under the fixed test owner
-- Real tokens: users can only see and modify their own projects (cross-user access returns 404)
-- POST with spoofed ownerId in body stores the token's oid, not the client value
-- PUT and DELETE on another user's project return 404 and leave the item intact
+Runs either a local fixed-owner smoke check or an authenticated two-user isolation check.
+The default mode requires DisableAuth=true and does not verify authentication.
 
 .PARAMETER ApiUrl
 Base URL of the API. Defaults to http://localhost:3100.
@@ -23,7 +20,7 @@ The API application (client) ID.
 The SPA (client) application ID.
 
 .PARAMETER UseRealTokens
-When set, prompts for two real tokens and runs the full isolation test suite.
+When set, runs only the authenticated checks. Requires DisableAuth=false and two different users.
 #>
 
 param(
@@ -105,99 +102,103 @@ function Invoke-Api {
 Write-Host "Phase 3 Data Isolation Tests" -ForegroundColor Cyan
 Write-Host "API URL: $ApiUrl`n"
 
-# ============================================================================
-# Tests for DisableAuth mode (automated, no real tokens required)
-# ============================================================================
-Write-TestHeader "DisableAuth mode: CRUD end-to-end under fixed test owner"
+function Test-FixedOwnerSmoke {
+    Write-TestHeader "Local smoke only: authentication disabled, fixed test owner"
 
-# Create a project
-$createBody = @{ name = "Phase3 Test Project"; description = "Created by automated test"; brand = "TestBrand"; type = "Restaurant" }
-$result = Invoke-Api -Method POST -Path "/projects" -Body $createBody
-$passed = $result.StatusCode -eq 201
-Write-TestResult "POST /projects returns 201" $passed "201 Created" $result.StatusCode
+    # Create a project
+    $createBody = @{ name = "Phase3 Test Project"; description = "Created by automated test"; brand = "TestBrand"; type = "Restaurant" }
+    $result = Invoke-Api -Method POST -Path "/projects" -Body $createBody
+    $passed = $result.StatusCode -eq 201
+    Write-TestResult "POST /projects returns 201" $passed "201 Created" $result.StatusCode
 
-$createdProject = $null
-$createdId = $null
-if ($result.Content) {
-    try {
-        $createdProject = $result.Content | ConvertFrom-Json
-        $createdId = $createdProject.id
-    } catch { }
-}
-
-$passed = $null -ne $createdId -and $createdId -ne ""
-Write-TestResult "Created project has an id" $passed "non-empty id" ($createdId ?? "null")
-
-$storedOwnerId = $createdProject.ownerId ?? $createdProject.OwnerId
-$passed = $storedOwnerId -eq "local-test-user"
-Write-TestResult "Created project has ownerId = 'local-test-user'" $passed "local-test-user" ($storedOwnerId ?? "null/missing")
-
-if ($createdId) {
-    # GET the created project
-    $result = Invoke-Api -Method GET -Path "/projects/$createdId"
-    $passed = $result.StatusCode -eq 200
-    Write-TestResult "GET /projects/$createdId returns 200" $passed "200 OK" $result.StatusCode
-
-    # GET /projects list contains the created project
-    $result = Invoke-Api -Method GET -Path "/projects"
-    $passed = $result.StatusCode -eq 200
-    Write-TestResult "GET /projects returns 200" $passed "200 OK" $result.StatusCode
-
-    $projectInList = $false
+    $createdProject = $null
+    $createdId = $null
     if ($result.Content) {
         try {
-            $projects = $result.Content | ConvertFrom-Json
-            $projectInList = ($projects | Where-Object { $_.id -eq $createdId }).Count -gt 0
+            $createdProject = $result.Content | ConvertFrom-Json
+            $createdId = $createdProject.id
         } catch { }
     }
-    Write-TestResult "GET /projects contains created project" $projectInList "project id found" "not found"
 
-    # UPDATE the project
-    $updateBody = @{ name = "Phase3 Test Project (Updated)"; description = "Updated by test"; brand = "UpdatedBrand"; type = "Bar" }
-    $result = Invoke-Api -Method PUT -Path "/projects/$createdId" -Body $updateBody
-    $passed = $result.StatusCode -eq 200
-    Write-TestResult "PUT /projects/$createdId returns 200" $passed "200 OK" $result.StatusCode
+    $passed = $null -ne $createdId -and $createdId -ne ""
+    Write-TestResult "Created project has an id" $passed "non-empty id" ($createdId ?? "null")
 
-    # DELETE the project
-    $result = Invoke-Api -Method DELETE -Path "/projects/$createdId"
-    $passed = $result.StatusCode -eq 204
-    Write-TestResult "DELETE /projects/$createdId returns 204" $passed "204 No Content" $result.StatusCode
+    $storedOwnerId = $createdProject.ownerId ?? $createdProject.OwnerId
+    $passed = $storedOwnerId -eq "local-test-user"
+    Write-TestResult "Created project has ownerId = 'local-test-user'" $passed "local-test-user" ($storedOwnerId ?? "null/missing")
 
-    # Confirm deletion
-    $result = Invoke-Api -Method GET -Path "/projects/$createdId"
-    $passed = $result.StatusCode -eq 404
-    Write-TestResult "GET /projects/$createdId after delete returns 404" $passed "404 Not Found" $result.StatusCode
-}
+    if ($createdId) {
+        # GET the created project
+        $result = Invoke-Api -Method GET -Path "/projects/$createdId"
+        $passed = $result.StatusCode -eq 200
+        Write-TestResult "GET /projects/$createdId returns 200" $passed "200 OK" $result.StatusCode
 
-# Spoofed ownerId in POST body should be ignored (DisableAuth uses "local-test-user")
-$spoofBody = @{ name = "Spoofed Owner Project"; ownerId = "spoofed-attacker-id" }
-$result = Invoke-Api -Method POST -Path "/projects" -Body $spoofBody
-$passed = $result.StatusCode -eq 201
-Write-TestResult "POST /projects with spoofed ownerId returns 201" $passed "201 Created" $result.StatusCode
+        # GET /projects list contains the created project
+        $result = Invoke-Api -Method GET -Path "/projects"
+        $passed = $result.StatusCode -eq 200
+        Write-TestResult "GET /projects returns 200" $passed "200 OK" $result.StatusCode
 
-$spoofedProject = $null
-$spoofedId = $null
-if ($result.Content) {
-    try {
-        $spoofedProject = $result.Content | ConvertFrom-Json
-        $spoofedId = $spoofedProject.id
-    } catch { }
-}
+        $projectInList = $false
+        if ($result.Content) {
+            try {
+                $projects = $result.Content | ConvertFrom-Json
+                $projectInList = ($projects | Where-Object { $_.id -eq $createdId }).Count -gt 0
+            } catch { }
+        }
+        Write-TestResult "GET /projects contains created project" $projectInList "project id found" "not found"
 
-$storedSpoofedOwner = $spoofedProject.ownerId ?? $spoofedProject.OwnerId
-$passed = $storedSpoofedOwner -eq "local-test-user" -and $storedSpoofedOwner -ne "spoofed-attacker-id"
-Write-TestResult "Spoofed ownerId ignored; stored as 'local-test-user'" $passed "local-test-user" ($storedSpoofedOwner ?? "null/missing")
+        # UPDATE the project
+        $updateBody = @{ name = "Phase3 Test Project (Updated)"; description = "Updated by test"; brand = "UpdatedBrand"; type = "Bar" }
+        $result = Invoke-Api -Method PUT -Path "/projects/$createdId" -Body $updateBody
+        $passed = $result.StatusCode -eq 200
+        Write-TestResult "PUT /projects/$createdId returns 200" $passed "200 OK" $result.StatusCode
 
-# Clean up the spoofed test project
-if ($spoofedId) {
-    Invoke-Api -Method DELETE -Path "/projects/$spoofedId" | Out-Null
+        # DELETE the project
+        $result = Invoke-Api -Method DELETE -Path "/projects/$createdId"
+        $passed = $result.StatusCode -eq 204
+        Write-TestResult "DELETE /projects/$createdId returns 204" $passed "204 No Content" $result.StatusCode
+
+        # Confirm deletion
+        $result = Invoke-Api -Method GET -Path "/projects/$createdId"
+        $passed = $result.StatusCode -eq 404
+        Write-TestResult "GET /projects/$createdId after delete returns 404" $passed "404 Not Found" $result.StatusCode
+    }
+
+    # Spoofed ownerId in POST body should be ignored (DisableAuth uses "local-test-user")
+    $spoofBody = @{ name = "Spoofed Owner Project"; ownerId = "spoofed-attacker-id" }
+    $result = Invoke-Api -Method POST -Path "/projects" -Body $spoofBody
+    $passed = $result.StatusCode -eq 201
+    Write-TestResult "POST /projects with spoofed ownerId returns 201" $passed "201 Created" $result.StatusCode
+
+    $spoofedProject = $null
+    $spoofedId = $null
+    if ($result.Content) {
+        try {
+            $spoofedProject = $result.Content | ConvertFrom-Json
+            $spoofedId = $spoofedProject.id
+        } catch { }
+    }
+
+    $storedSpoofedOwner = $spoofedProject.ownerId ?? $spoofedProject.OwnerId
+    $passed = $storedSpoofedOwner -eq "local-test-user" -and $storedSpoofedOwner -ne "spoofed-attacker-id"
+    Write-TestResult "Spoofed ownerId ignored; stored as 'local-test-user'" $passed "local-test-user" ($storedSpoofedOwner ?? "null/missing")
+
+    # Clean up the spoofed test project
+    if ($spoofedId) {
+        Invoke-Api -Method DELETE -Path "/projects/$spoofedId" | Out-Null
+    }
 }
 
 # ============================================================================
-# Tests with two real tokens (optional)
+# Run exactly one mode
 # ============================================================================
 if ($UseRealTokens) {
     Write-TestHeader "Real token isolation tests (two users)"
+    $anonymous = Invoke-Api -Path "/projects"
+    if ($anonymous.StatusCode -ne 401) {
+        Write-Error "Authenticated isolation requires anonymous GET /projects to return 401; got $($anonymous.StatusCode)."
+        exit 1
+    }
 
     Write-Host "You need access tokens for TWO different test users." -ForegroundColor Yellow
     Write-Host "Attempting to acquire tokens via az CLI..." -ForegroundColor Yellow
@@ -226,7 +227,7 @@ if ($UseRealTokens) {
         Write-Host "Error during token acquisition: $($_.Exception.Message)" -ForegroundColor Red
     }
 
-    if ($tokenA -and $tokenB) {
+    if ($tokenA -and $tokenB -and $tokenA -cne $tokenB) {
         # Create a project as User B
         $createBBody = @{ name = "User B's Private Project"; description = "Owned by User B" }
         $resultB = Invoke-Api -Method POST -Path "/projects" -Token $tokenB -Body $createBBody
@@ -257,6 +258,10 @@ if ($UseRealTokens) {
                 $projectAId = $projectA.id
             } catch { }
         }
+        $ownerA = $projectA.ownerId ?? $projectA.OwnerId
+        $ownersAreDistinct = $ownerA -and $ownerB -and $ownerA -ne $ownerB -and
+            $ownerA -ne "local-test-user" -and $ownerB -ne "local-test-user"
+        Write-TestResult "Projects have two distinct authenticated owners" $ownersAreDistinct "distinct, non-fixed owners" "$ownerA / $ownerB"
 
         # Isolation: GET /projects as User A should NOT contain User B's project
         $listA = Invoke-Api -Method GET -Path "/projects" -Token $tokenA
@@ -315,7 +320,7 @@ if ($UseRealTokens) {
                 try { $spoofCreated = $spoofResult.Content | ConvertFrom-Json } catch { }
             }
             $storedOwner = $spoofCreated.ownerId ?? $spoofCreated.OwnerId
-            $passed = $storedOwner -ne $ownerB -and $storedOwner -ne $null
+            $passed = $ownersAreDistinct -and $storedOwner -eq $ownerA
             Write-TestResult "Spoofed ownerId ignored; stored oid matches User A's token" $passed "User A oid (not User B oid)" ($storedOwner ?? "null")
 
             # Clean up spoof project
@@ -330,12 +335,10 @@ if ($UseRealTokens) {
         if ($projectBId) { Invoke-Api -Method DELETE -Path "/projects/$projectBId" -Token $tokenB | Out-Null }
 
     } else {
-        Write-Host "Could not obtain two distinct tokens. Skipping real-token isolation tests." -ForegroundColor Yellow
+        Write-TestResult "Acquire two different user tokens" $false "two distinct tokens" "missing or identical tokens"
     }
 } else {
-    Write-TestHeader "Real token isolation tests (skipped)"
-    Write-Host "Run with -UseRealTokens to test cross-user isolation with two real tokens." -ForegroundColor Yellow
-    Write-Host "  $PSCommandPath -UseRealTokens" -ForegroundColor Cyan
+    Test-FixedOwnerSmoke
 }
 
 # ============================================================================
@@ -348,7 +351,11 @@ Write-Host "Passed: $testsPassed" -ForegroundColor Green
 Write-Host "Failed: $testsFailed" -ForegroundColor $(if ($testsFailed -gt 0) { "Red" } else { "Green" })
 
 if ($testsFailed -eq 0) {
-    Write-Host "`nAll automated tests passed!" -ForegroundColor Green
+    if ($UseRealTokens) {
+        Write-Host "`nAuthenticated isolation tests passed for two distinct owners." -ForegroundColor Green
+    } else {
+        Write-Host "`nLocal fixed-owner smoke passed. Authentication was not tested." -ForegroundColor Green
+    }
     exit 0
 } else {
     Write-Host "`nSome tests failed. Review the results above." -ForegroundColor Yellow

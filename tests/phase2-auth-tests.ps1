@@ -207,6 +207,7 @@ if ($UseRealToken) {
             $passed = $result.StatusCode -eq 200
             Write-TestResult "Valid token returns 200 OK" $passed "200 OK" $result.StatusCode
         } else {
+            Write-TestResult "Acquire a real user token" $false "access token" "no token returned"
             Write-Host "Could not acquire token (requires interactive login to external tenant)" -ForegroundColor Yellow
             Write-Host "   To test with a real token manually:" -ForegroundColor Yellow
             Write-Host "   1. Visit: $ApiUrl/" -ForegroundColor Yellow
@@ -216,7 +217,7 @@ if ($UseRealToken) {
             Write-Host "   5. Test endpoint manually with curl" -ForegroundColor Yellow
         }
     } catch {
-        Write-Host "Error acquiring token: $($_.Exception.Message)" -ForegroundColor Yellow
+        Write-TestResult "Acquire and test a real user token" $false "valid access token" "token test failed"
     }
 } else {
     Write-TestHeader "Test 5: Real token testing (skipped)"
@@ -256,7 +257,11 @@ Write-Host "Passed: $testsPassed" -ForegroundColor Green
 Write-Host "Failed: $testsFailed" -ForegroundColor $(if ($testsFailed -gt 0) { "Red" } else { "Green" })
 
 if ($testsFailed -eq 0) {
-    Write-Host "`nAll automated tests passed!" -ForegroundColor Green
+    if ($UseRealToken) {
+        Write-Host "`nAuthentication tests passed, including a request with a real token." -ForegroundColor Green
+    } else {
+        Write-Host "`nAnonymous and invalid-token checks passed. No valid user token was tested." -ForegroundColor Green
+    }
     exit 0
 } else {
     Write-Host "`nSome tests failed. Review the results above." -ForegroundColor Yellow

@@ -96,14 +96,13 @@ jobs:
           path: src/web/dist
 
   ui-tests:
-    name: UI Tests
+    name: Authenticated Browser Smoke
     runs-on: ubuntu-latest
     needs: [backend, frontend]
     env:
-      # Set REACT_APP_WEB_BASE_URL as a repository variable to point Playwright
-      # at a deployed environment. If not set, tests run against a local stack
-      # backed by the Azure Cosmos DB emulator.
-      REACT_APP_WEB_BASE_URL: ${{ vars.REACT_APP_WEB_BASE_URL }}
+      AzureAd__Instance: https://127.0.0.1:3101/
+      AzureAd__TenantId: 00000000-0000-4000-8000-000000000001
+      AzureAd__ClientId: 00000000-0000-4000-8000-000000000002
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -116,27 +115,23 @@ jobs:
           cache-dependency-path: tests/package-lock.json
 
       - name: Setup .NET
-        if: vars.REACT_APP_WEB_BASE_URL == ''
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
       - name: Download backend artifact
-        if: vars.REACT_APP_WEB_BASE_URL == ''
         uses: actions/download-artifact@v8
         with:
           name: backend
           path: ./publish/api
 
       - name: Download frontend artifact
-        if: vars.REACT_APP_WEB_BASE_URL == ''
         uses: actions/download-artifact@v8
         with:
           name: frontend
           path: ./publish/web
 
       - name: Start Cosmos DB Emulator
-        if: vars.REACT_APP_WEB_BASE_URL == ''
         run: |
           docker run -d \
             --name cosmos-emulator \
@@ -145,7 +140,6 @@ jobs:
             mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:latest
 
       - name: Wait for Cosmos DB Emulator
-        if: vars.REACT_APP_WEB_BASE_URL == ''
         run: |
           echo "Waiting for Cosmos DB emulator to be ready..."
           # -k skips TLS verification because the emulator uses a self-signed certificate.
@@ -154,8 +148,30 @@ jobs:
           timeout 120 bash -c 'until curl -sk https://localhost:8081/_explorer/emulator.pem 2>/dev/null | grep -q "CERTIFICATE"; do sleep 5; done'
           echo "Cosmos DB emulator is ready"
 
-      - name: Start backend API
-        if: vars.REACT_APP_WEB_BASE_URL == ''
+      - name: Install dependencies
+        run: npm ci
+        working-directory: tests
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+        working-directory: tests
+
+      - name: Start ephemeral test issuer
+        env:
+          SMOKE_IDENTITIES_PATH: ${{ runner.temp }}/smoke-identities.json
+        run: |
+          umask 077
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=Restoplan smoke issuer' \
+            -addext 'subjectAltName=IP:127.0.0.1' \
+            -keyout "$RUNNER_TEMP/smoke-tls.key" -out "$RUNNER_TEMP/smoke-tls.crt"
+          node tests/smoke-issuer.mjs "$RUNNER_TEMP/smoke-tls.crt" "$RUNNER_TEMP/smoke-tls.key" \
+            "$SMOKE_IDENTITIES_PATH" > /tmp/smoke-issuer.log 2>&1 &
+          timeout 20 bash -c 'until [ -s "$SMOKE_IDENTITIES_PATH" ] &&
+            curl --fail --silent --cacert "$RUNNER_TEMP/smoke-tls.crt" \
+              "${AzureAd__Instance}${AzureAd__TenantId}/v2.0/.well-known/openid-configuration" >/dev/null;
+            do sleep 1; done' || { cat /tmp/smoke-issuer.log; exit 1; }
+
+      - name: Start auth-enabled backend API
         # Redirect output to a file so the process is not killed by SIGPIPE when
         # GitHub Actions closes the step's output pipe after the shell exits.
         working-directory: ./publish/api
@@ -164,17 +180,17 @@ jobs:
           # Use the local development profile for the emulator-backed smoke tests.
           ASPNETCORE_ENVIRONMENT: Development
           ASPNETCORE_URLS: http://localhost:3100
+          DisableAuth: 'false'
+          SSL_CERT_FILE: ${{ runner.temp }}/smoke-tls.crt
           AZURE_COSMOS_ENDPOINT: https://localhost:8081
           AZURE_COSMOS_DATABASE_NAME: restoplan
           # Well-known public key for the Azure Cosmos DB Linux emulator - not a secret
           AZURE_COSMOS_KEY: C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw==
 
       - name: Serve frontend
-        if: vars.REACT_APP_WEB_BASE_URL == ''
         run: npx serve@latest -l 3000 -s ./publish/web > /tmp/web.log 2>&1 &
 
       - name: Wait for services to be ready
-        if: vars.REACT_APP_WEB_BASE_URL == ''
         run: |
           echo "Waiting for backend API readiness check..."
           # /health/ready is anonymous and returns only "Healthy"/"Unhealthy". It returns 200 only
@@ -185,47 +201,26 @@ jobs:
           timeout 30 bash -c 'until curl -s http://localhost:3000 > /dev/null 2>&1; do sleep 2; done'
           echo "All services ready"
 
-      - name: Verify anonymous requests cannot read projects when auth is enabled
-        if: vars.REACT_APP_WEB_BASE_URL == ''
-        working-directory: ./publish/api
+      - name: Run authenticated Playwright smoke
+        working-directory: tests
         env:
-          ASPNETCORE_ENVIRONMENT: Development
-          ASPNETCORE_URLS: http://localhost:3101
-          DisableAuth: 'false'
-          AZURE_COSMOS_ENDPOINT: https://localhost:8081
-          AZURE_COSMOS_DATABASE_NAME: restoplan
-          # Well-known public key for the Azure Cosmos DB Linux emulator - not a secret
-          AZURE_COSMOS_KEY: C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw==
+          SMOKE_IDENTITIES_PATH: ${{ runner.temp }}/smoke-identities.json
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/authenticated-smoke.json
         run: |
-          dotnet Restoplan.Api.dll > /tmp/api-auth.log 2>&1 &
-          api_pid=$!
-          trap 'kill $api_pid 2>/dev/null || true' EXIT
-          timeout 120 bash -c 'until [ "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3101/health/ready)" = "200" ]; do sleep 2; done' || \
-            { echo "Auth-enabled API did not become ready. Log:"; cat /tmp/api-auth.log; exit 1; }
-          for path in /projects /projects/any-project-id; do
-            status=$(curl -s -o /tmp/anon-body.txt -w "%{http_code}" "http://localhost:3101$path")
-            if [ "$status" != "401" ] || [ -s /tmp/anon-body.txt ]; then
-              echo "Expected empty 401 for anonymous GET $path, got $status:"; cat /tmp/anon-body.txt; exit 1
-            fi
-            echo "Anonymous GET $path -> 401"
-          done
-
-      - name: Install dependencies
-        run: npm ci
-        working-directory: tests
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-        working-directory: tests
-
-      - name: Run Playwright tests
-        run: npx playwright test
-        working-directory: tests
-        env:
-          REACT_APP_WEB_BASE_URL: http://localhost:3000
+          npx playwright test --config playwright.auth.config.ts
+          node -e '
+            const { stats, suites } = require(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE);
+            function hasPass(suite) {
+              return suite.specs?.some(spec => spec.tests.some(test =>
+                test.expectedStatus === "passed" && test.status === "expected" &&
+                test.results.at(-1)?.status === "passed")) || suite.suites?.some(hasPass);
+            }
+            if (!suites.some(hasPass) || stats.skipped !== 0 || stats.unexpected !== 0 || stats.flaky !== 0) {
+              throw new Error("Authenticated browser smoke requires at least one passing test and no skips or failures.");
+            }
+          '
 
       - name: Verify readiness fails when storage is unavailable
-        if: vars.REACT_APP_WEB_BASE_URL == ''
         run: |
           docker stop cosmos-emulator
           timeout 60 bash -c 'until [ "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3100/health/ready)" = "503" ]; do sleep 2; done' || \
@@ -236,5 +231,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: authenticated-smoke-report
           path: tests/playwright-report/
