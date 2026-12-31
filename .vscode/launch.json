@@ -18,7 +18,7 @@
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "Start API",
-            "program": "${workspaceFolder}/src/api/bin/Debug/net8.0/Todo.Api.dll",
+            "program": "${workspaceFolder}/src/api/bin/Debug/net10.0/Restoplan.Api.dll",
             "args": [],
             "cwd": "${workspaceFolder}/src/api",
             "stopAtEntry": false,
