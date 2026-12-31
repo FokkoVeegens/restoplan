@@ -17,9 +17,9 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: '10.0.x'
 
       - name: Restore dependencies
         run: dotnet restore src/api/Restoplan.Api.sln --locked-mode
@@ -31,7 +31,26 @@ jobs:
         run: dotnet format src/api/Restoplan.Api.sln --verify-no-changes --verbosity normal
 
       - name: Run unit tests
-        run: dotnet test src/api/Restoplan.Api.sln --no-build --configuration Release --verbosity normal
+        run: |
+          dotnet test src/api/Restoplan.Api.sln --no-build --configuration Release --verbosity normal --logger trx --results-directory "$RUNNER_TEMP/backend-test-results"
+          python3 -c '
+          import glob
+          import os
+          import sys
+          import xml.etree.ElementTree as ET
+
+          results_directory = os.path.join(os.environ["RUNNER_TEMP"], "backend-test-results")
+          files = glob.glob(os.path.join(results_directory, "**", "*.trx"), recursive=True)
+          executed = sum(
+              int(node.attrib.get("executed", "0"))
+              for file in files
+              for node in ET.parse(file).getroot().iter()
+              if node.tag.endswith("Counters")
+          )
+          print(f"Backend tests executed: {executed}")
+          if not files or executed < 1:
+              sys.exit("No backend tests were executed.")
+          '
 
       - name: Publish
         run: dotnet publish src/api/Restoplan.Api.csproj --no-restore --no-build --configuration Release --output ./publish/api
@@ -50,9 +69,9 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version-file: .nvmrc
           cache: 'npm'
           cache-dependency-path: src/web/package-lock.json
 
@@ -90,17 +109,17 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version-file: .nvmrc
           cache: 'npm'
           cache-dependency-path: tests/package-lock.json
 
       - name: Setup .NET
         if: vars.REACT_APP_WEB_BASE_URL == ''
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: '10.0.x'
 
       - name: Download backend artifact
         if: vars.REACT_APP_WEB_BASE_URL == ''
@@ -139,8 +158,11 @@ jobs:
         if: vars.REACT_APP_WEB_BASE_URL == ''
         # Redirect output to a file so the process is not killed by SIGPIPE when
         # GitHub Actions closes the step's output pipe after the shell exits.
-        run: dotnet ./publish/api/Restoplan.Api.dll > /tmp/api.log 2>&1 &
+        working-directory: ./publish/api
+        run: dotnet Restoplan.Api.dll > /tmp/api.log 2>&1 &
         env:
+          # Use the local development profile for the emulator-backed smoke tests.
+          ASPNETCORE_ENVIRONMENT: Development
           ASPNETCORE_URLS: http://localhost:3100
           AZURE_COSMOS_ENDPOINT: https://localhost:8081
           AZURE_COSMOS_DATABASE_NAME: restoplan

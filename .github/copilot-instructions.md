@@ -1,6 +1,6 @@
 # Copilot Instructions for Restoplan
 
-Restoplan: React web app (src/web, Vite, TypeScript) + C# minimal API (src/api, .NET 9) + Azure Cosmos DB for NoSQL. Deployed with `azd` (infra in infra/, Bicep). Auth uses Microsoft Entra External ID (JWT Bearer).
+Restoplan: React web app (src/web, Vite, TypeScript, Node.js 26) + C# minimal API (src/api, .NET 10) + Azure Cosmos DB for NoSQL. Deployed with `azd` (infra in infra/, Bicep). Auth uses Microsoft Entra External ID (JWT Bearer).
 
 ## Running the app locally — use the existing tooling, do not improvise
 

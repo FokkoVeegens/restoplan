@@ -15,7 +15,8 @@ module web '../core/host/appservice.bicep' = {
     applicationInsightsName: applicationInsightsName
     appServicePlanId: appServicePlanId
     runtimeName: 'node'
-    runtimeVersion: '22-lts'
+    runtimeVersion: '26'
+    linuxFxVersion: 'NODE|26'
     tags: union(tags, { 'azd-service-name': serviceName })
   }
 }
