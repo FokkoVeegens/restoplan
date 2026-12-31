@@ -8,6 +8,7 @@ public class RestoplanProject
     }
 
     public string? Id { get; set; }
+    public string OwnerId { get; set; } = default!;
     public string Name { get; set; }
     public string? Description { get; set; }
     public string? Brand { get; set; }

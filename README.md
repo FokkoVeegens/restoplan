@@ -97,34 +97,14 @@ If you prefer to set up manually instead of using the setup script:
 1. Clone this repository
 1. Start the Cosmos DB emulator: `. "C:\Program Files\Azure Cosmos DB Emulator\Microsoft.Azure.Cosmos.Emulator.exe"`
 1. Wait until the browser pops up with the emulator UI (https://localhost:8081/_explorer/index.html)
-1. Ensure your `appsettings.Development.json` file looks like this (note the key is no longer present):
+1. Ensure your `appsettings.Development.json` file contains the local Cosmos DB Emulator settings (the key below is the fixed, public, well-known emulator key — not a secret):
     ```json
     {
-      "Logging": {
-        "LogLevel": {
-          "Default": "Information",
-          "Microsoft.AspNetCore": "Warning"
-        }
-      },
       "AZURE_COSMOS_ENDPOINT": "https://localhost:8081",
+      "AZURE_COSMOS_KEY": "C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw==",
       "AZURE_COSMOS_DATABASE_NAME": "restoplan"
     }
     ```
-1. Set the Cosmos DB key using dotnet user-secrets (recommended):
-    ```bash
-    cd src/api
-    dotnet user-secrets set "AZURE_COSMOS_KEY" "C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw=="
-    ```
-    
-    Alternatively, you can set it as an environment variable:
-    - On Windows (PowerShell):
-      ```powershell
-      $env:AZURE_COSMOS_KEY = "C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw=="
-      ```
-    - On Linux/macOS:
-      ```bash
-      export AZURE_COSMOS_KEY="C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw=="
-      ```
 1. Create a new database using the emulator UI with the name `restoplan` (all defaults)
 1. Install web dependencies: `cd src/web && npm install`
 1. Build the API: `cd src/api && dotnet build`
@@ -136,16 +116,16 @@ If you prefer to set up manually instead of using the setup script:
 - If you get `command 'azure-dev.commands.getDotEnvFilePath' not found` error:
   - This is normal if you don't have the Azure Developer CLI extension installed
   - The configurations have been updated to work without this extension
-  - Environment variables are handled via dotnet user-secrets instead
+  - Local settings are handled via `appsettings.Development.json` instead
 
 **Cosmos DB Emulator Issues**
 - If the emulator fails to start, try running it as Administrator
 - The emulator can take 1-2 minutes to fully initialize
-- Default emulator key is already configured in user secrets
+- The default emulator key is already configured in `appsettings.Development.json`
 
 **API Issues**
 - Make sure the Cosmos DB emulator is running before starting the API
-- The API uses user secrets for the Cosmos DB key (already configured)
+- The API reads the Cosmos DB key from `appsettings.Development.json` (already configured)
 - Check that the `restoplan` database exists in the emulator
 - **Port conflicts**: If you get "address already in use" errors:
   - Run the "Clean Up Ports" task from VS Code (Ctrl+Shift+P → Tasks: Run Task → Clean Up Ports)
@@ -172,12 +152,16 @@ The following are already configured for local development:
 **API (appsettings.Development.json)**
 - `AZURE_COSMOS_ENDPOINT`: https://localhost:8081
 - `AZURE_COSMOS_DATABASE_NAME`: restoplan
-- `AZURE_COSMOS_KEY`: Set via dotnet user-secrets
+- `AZURE_COSMOS_KEY`: The well-known Cosmos DB Emulator key (set in `appsettings.Development.json`)
 
 **Web Frontend**
 - `VITE_API_BASE_URL`: http://localhost:3100 (set via task configuration)
 
 Source: https://learn.microsoft.com/en-us/azure/developer/azure-developer-cli/debug?pivots=ide-vs-code
+
+#### Testing and release verification
+
+See the [testing guide](./tests/README.md) for local checks, the authenticated GitHub Actions smoke test, and manual External ID sign-in verification before release.
 
 ### Quickstart
 To learn how to get started with any template, follow the steps in [this quickstart](https://learn.microsoft.com/azure/developer/azure-developer-cli/get-started?tabs=localinstall&pivots=programming-language-csharp) with this template (`Azure-Samples/todo-csharp-cosmos-sql`).
@@ -227,9 +211,7 @@ This template is structured to follow the [Azure Developer CLI](https://aka.ms/a
 
 At this point, you have a complete application deployed on Azure. But there is much more that the Azure Developer CLI can do. These next steps will introduce you to additional commands that will make creating applications on Azure much easier. Using the Azure Developer CLI, you can setup your pipelines, monitor your application, test and debug locally.
 
-> Note: Needs to manually install [setup-azd extension](https://marketplace.visualstudio.com/items?itemName=ms-azuretools.azd) for Azure DevOps (azdo).
-
-- [`azd pipeline config`](https://learn.microsoft.com/azure/developer/azure-developer-cli/configure-devops-pipeline?tabs=GitHub) - to configure a CI/CD pipeline (using GitHub Actions or Azure DevOps) to deploy your application whenever code is pushed to the main branch.
+- [`azd pipeline config`](https://learn.microsoft.com/azure/developer/azure-developer-cli/configure-devops-pipeline?tabs=GitHub) - to configure a CI/CD pipeline using GitHub Actions to deploy your application whenever code is pushed to the main branch.
 
 - [`azd monitor`](https://learn.microsoft.com/azure/developer/azure-developer-cli/monitor-your-app) - to monitor the application and quickly navigate to the various Application Insights dashboards (e.g. overview, live metrics, logs)
 
@@ -238,6 +220,8 @@ At this point, you have a complete application deployed on Azure. But there is m
 - [`azd down`](https://learn.microsoft.com/azure/developer/azure-developer-cli/reference#azd-down) - to delete all the Azure resources created with this template
 
 - [Enable optional features, like APIM](./OPTIONAL_FEATURES.md) - for enhanced backend API protection and observability
+
+- [Phase 1: Multi-user auth with Microsoft Entra External ID](./docs/PHASE1_EXTERNAL_ID_SETUP.md) - set up sign-in with email one-time passcode (social providers like Google, Apple, and Microsoft can be added later) as the foundation for per-user data isolation
 
 ### Additional `azd` commands
 

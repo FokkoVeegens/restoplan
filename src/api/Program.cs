@@ -6,6 +6,15 @@ var credential = new DefaultAzureCredential();
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton<ProjectsRepository>();
+builder.Services.AddRestoplanReadinessChecks();
+
+// Register authentication and authorization
+var disableAuth = builder.Configuration.GetValue<bool>("DisableAuth");
+if (!disableAuth)
+{
+    builder.Services.AddRestoplanAuthorization(builder.Configuration);
+}
+
 var cosmosEndpoint = builder.Configuration["AZURE_COSMOS_ENDPOINT"];
 var cosmosKey = builder.Configuration["AZURE_COSMOS_KEY"];
 var cosmosClientOptions = new CosmosClientOptions
@@ -44,7 +53,7 @@ for (var attempt = 1; attempt <= maxInitAttempts; attempt++)
     {
         await cosmosClient.CreateDatabaseIfNotExistsAsync(databaseName);
         var database = cosmosClient.GetDatabase(databaseName);
-        await database.CreateContainerIfNotExistsAsync("RestoplanProject", "/id");
+        await database.CreateContainerIfNotExistsAsync("RestoplanProject", "/ownerId");
         break;
     }
     catch (Exception) when (attempt < maxInitAttempts)
@@ -68,10 +77,41 @@ var app = builder.Build();
 
 app.UseCors(policy =>
 {
-    policy.AllowAnyOrigin();
+    var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>();
+    if (allowedOrigins != null && allowedOrigins.Length > 0)
+    {
+        foreach (var origin in allowedOrigins)
+        {
+            if (!string.IsNullOrWhiteSpace(origin))
+            {
+                policy.WithOrigins(origin);
+            }
+        }
+    }
+    else
+    {
+        // For Azure deployment, try to read from environment variable
+        var apiAllowOrigins = builder.Configuration["API_ALLOW_ORIGINS"];
+        if (!string.IsNullOrWhiteSpace(apiAllowOrigins))
+        {
+            policy.WithOrigins(apiAllowOrigins);
+        }
+        else
+        {
+            // Default for local development
+            policy.WithOrigins("http://localhost:5173", "http://localhost:3000");
+        }
+    }
     policy.AllowAnyHeader();
     policy.AllowAnyMethod();
+    policy.AllowCredentials();
 });
+
+if (!disableAuth)
+{
+    app.UseAuthentication();
+    app.UseAuthorization();
+}
 
 // Swagger UI
 app.UseSwaggerUI(options =>
@@ -86,6 +126,5 @@ app.UseStaticFiles(new StaticFileOptions
     ServeUnknownFileTypes = true,
 });
 
-app.MapGroup("/projects")
-    .MapRestoplanApi();
+app.MapRestoplanEndpoints(requireAuthorization: !disableAuth);
 app.Run();

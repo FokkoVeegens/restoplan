@@ -7,6 +7,15 @@ info:
     email: azdevteam@microsoft.com
 
 components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: 'https://restoplan.ciamlogin.com/restoplan-tenant-id/oauth2/v2.0/authorize'
+          tokenUrl: 'https://restoplan.ciamlogin.com/restoplan-tenant-id/oauth2/v2.0/token'
+          scopes:
+            'api://api-client-id/access_as_user': 'Access API as user'
   schemas:
     RestoplanItem:
       type: object
@@ -53,6 +62,34 @@ components:
         - todo
         - inprogress
         - done
+    RestoplanProject:
+      type: object
+      required:
+        - name
+      description: A restaurant project
+      properties:
+        id:
+          type: string
+          readOnly: true
+        ownerId:
+          type: string
+          readOnly: true
+        name:
+          type: string
+        description:
+          type: string
+        brand:
+          type: string
+        type:
+          type: string
+        createdDate:
+          type: string
+          format: date-time
+          readOnly: true
+        updatedDate:
+          type: string
+          format: date-time
+          readOnly: true
   parameters:
     listId:
       in: path
@@ -143,6 +180,9 @@ paths:
       summary: Gets An array of Restoplan lists
       tags:
         - Lists
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
       parameters:
         - $ref: "#/components/parameters/top"
         - $ref: "#/components/parameters/skip"
@@ -154,6 +194,9 @@ paths:
       summary: Creates a new Restoplan list
       tags:
         - Lists
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
       requestBody:
         $ref: "#/components/requestBodies/RestoplanList"
       responses:
@@ -167,6 +210,9 @@ paths:
       summary: Gets a Restoplan list by unique identifier
       tags:
         - Lists
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
       parameters:
         - $ref: "#/components/parameters/listId"
       responses:
@@ -179,6 +225,9 @@ paths:
       summary: Updates a Restoplan list by unique identifier
       tags:
         - Lists
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
       requestBody:
         $ref: "#/components/requestBodies/RestoplanList"
       parameters:
@@ -195,6 +244,9 @@ paths:
       summary: Deletes a Restoplan list by unique identifier
       tags:
         - Lists
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
       parameters:
         - $ref: "#/components/parameters/listId"
       responses:
@@ -208,6 +260,9 @@ paths:
       summary: Creates a new Restoplan item within a list
       tags:
         - Items
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
       requestBody:
         $ref: "#/components/requestBodies/RestoplanItem"
       parameters:
@@ -222,6 +277,9 @@ paths:
       summary: Gets Restoplan items within the specified list
       tags:
         - Items
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
       parameters:
         - $ref: "#/components/parameters/listId"
         - $ref: "#/components/parameters/top"
@@ -237,6 +295,9 @@ paths:
       summary: Gets a Restoplan item by unique identifier
       tags:
         - Items
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
       parameters:
         - $ref: "#/components/parameters/listId"
         - $ref: "#/components/parameters/itemId"
@@ -250,6 +311,9 @@ paths:
       summary: Updates a Restoplan item by unique identifier
       tags:
         - Items
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
       requestBody:
         $ref: "#/components/requestBodies/RestoplanItem"
       parameters:
@@ -267,6 +331,9 @@ paths:
       summary: Deletes a Restoplan item by unique identifier
       tags:
         - Items
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
       parameters:
         - $ref: "#/components/parameters/listId"
         - $ref: "#/components/parameters/itemId"
@@ -281,6 +348,9 @@ paths:
       summary: Gets a list of Restoplan items of a specific state
       tags:
         - Items
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
       parameters:
         - $ref: "#/components/parameters/listId"
         - $ref: "#/components/parameters/state"
@@ -296,6 +366,9 @@ paths:
       summary: Changes the state of the specified list items
       tags:
         - Items
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
       requestBody:
         description: unique identifiers of the Restoplan items to update
         content:
@@ -313,3 +386,165 @@ paths:
           description: Restoplan items updated
         400:
           description: Update request is invalid
+  /health/ready:
+    get:
+      operationId: GetReadiness
+      summary: Reports whether the API and its required storage are ready to serve requests
+      description: Anonymous probe. Returns only the status text and never includes project data or error details.
+      tags:
+        - Health
+      security: []
+      responses:
+        200:
+          description: Storage is available
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Healthy
+        503:
+          description: Storage is unavailable
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Unhealthy
+  /projects:
+    get:
+      operationId: GetProjects
+      summary: Gets an array of projects owned by the caller
+      tags:
+        - Projects
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
+      parameters:
+        - $ref: "#/components/parameters/top"
+        - $ref: "#/components/parameters/skip"
+      responses:
+        200:
+          description: An array of projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RestoplanProject"
+    post:
+      operationId: CreateProject
+      summary: Creates a new project; ownerId is set from the authenticated token
+      tags:
+        - Projects
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
+      requestBody:
+        description: Project to create (ownerId is ignored if supplied)
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                brand:
+                  type: string
+                type:
+                  type: string
+      responses:
+        201:
+          description: Project created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestoplanProject"
+        400:
+          description: Invalid request schema
+  /projects/{projectId}:
+    get:
+      operationId: GetProjectById
+      summary: Gets a project by unique identifier
+      tags:
+        - Projects
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
+      parameters:
+        - in: path
+          required: true
+          name: projectId
+          schema:
+            type: string
+      responses:
+        200:
+          description: A project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestoplanProject"
+        404:
+          description: Project not found
+    put:
+      operationId: UpdateProjectById
+      summary: Updates a project by unique identifier
+      tags:
+        - Projects
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
+      parameters:
+        - in: path
+          required: true
+          name: projectId
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                brand:
+                  type: string
+                type:
+                  type: string
+      responses:
+        200:
+          description: Updated project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestoplanProject"
+        404:
+          description: Project not found
+    delete:
+      operationId: DeleteProjectById
+      summary: Deletes a project by unique identifier
+      tags:
+        - Projects
+      security:
+        - oauth2:
+            - 'api://api-client-id/access_as_user'
+      parameters:
+        - in: path
+          required: true
+          name: projectId
+          schema:
+            type: string
+      responses:
+        204:
+          description: Project deleted successfully
+        404:
+          description: Project not found

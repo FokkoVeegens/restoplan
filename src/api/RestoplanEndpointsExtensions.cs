@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using System.Security.Claims;
 
 namespace Restoplan.Api
 {
@@ -14,15 +15,18 @@ namespace Restoplan.Api
             return group;
         }
 
-        public static async Task<Ok<IEnumerable<RestoplanProject>>> GetProjects(ProjectsRepository repository, int? skip = null, int? batchSize = null)
+        public static async Task<Ok<IEnumerable<RestoplanProject>>> GetProjects(ProjectsRepository repository, ClaimsPrincipal user, IConfiguration config, int? skip = null, int? batchSize = null)
         {
-            return TypedResults.Ok(await repository.GetProjectsAsync(skip, batchSize));
+            var ownerId = user.GetOwnerId(config.GetValue<bool>("DisableAuth"));
+            return TypedResults.Ok(await repository.GetProjectsAsync(ownerId, skip, batchSize));
         }
 
-        public static async Task<IResult> CreateProject(ProjectsRepository repository, CreateUpdateRestoplanProject project)
+        public static async Task<IResult> CreateProject(ProjectsRepository repository, ClaimsPrincipal user, IConfiguration config, CreateUpdateRestoplanProject project)
         {
+            var ownerId = user.GetOwnerId(config.GetValue<bool>("DisableAuth"));
             var newProject = new RestoplanProject(project.name)
             {
+                OwnerId = ownerId,
                 Description = project.description,
                 Brand = project.brand,
                 Type = project.type
@@ -33,16 +37,18 @@ namespace Restoplan.Api
             return TypedResults.Created($"/projects/{newProject.Id}", newProject);
         }
 
-        public static async Task<IResult> GetProject(ProjectsRepository repository, string projectId)
+        public static async Task<IResult> GetProject(ProjectsRepository repository, ClaimsPrincipal user, IConfiguration config, string projectId)
         {
-            var project = await repository.GetProjectAsync(projectId);
+            var ownerId = user.GetOwnerId(config.GetValue<bool>("DisableAuth"));
+            var project = await repository.GetProjectAsync(ownerId, projectId);
 
             return project == null ? TypedResults.NotFound() : TypedResults.Ok(project);
         }
 
-        public static async Task<IResult> UpdateProject(ProjectsRepository repository, string projectId, CreateUpdateRestoplanProject project)
+        public static async Task<IResult> UpdateProject(ProjectsRepository repository, ClaimsPrincipal user, IConfiguration config, string projectId, CreateUpdateRestoplanProject project)
         {
-            var existing = await repository.GetProjectAsync(projectId);
+            var ownerId = user.GetOwnerId(config.GetValue<bool>("DisableAuth"));
+            var existing = await repository.GetProjectAsync(ownerId, projectId);
             if (existing == null)
             {
                 return TypedResults.NotFound();
@@ -59,14 +65,15 @@ namespace Restoplan.Api
             return TypedResults.Ok(existing);
         }
 
-        public static async Task<IResult> DeleteProject(ProjectsRepository repository, string projectId)
+        public static async Task<IResult> DeleteProject(ProjectsRepository repository, ClaimsPrincipal user, IConfiguration config, string projectId)
         {
-            if (await repository.GetProjectAsync(projectId) == null)
+            var ownerId = user.GetOwnerId(config.GetValue<bool>("DisableAuth"));
+            if (await repository.GetProjectAsync(ownerId, projectId) == null)
             {
                 return TypedResults.NotFound();
             }
 
-            await repository.DeleteProjectAsync(projectId);
+            await repository.DeleteProjectAsync(ownerId, projectId);
 
             return TypedResults.NoContent();
         }

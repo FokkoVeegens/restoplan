@@ -4,14 +4,9 @@ param tags object = {}
 
 param containers array = [
   {
-    name: 'RestoplanList'
-    id: 'RestoplanList'
-    partitionKey: '/id'
-  }
-  {
-    name: 'RestoplanItem'
-    id: 'RestoplanItem'
-    partitionKey: '/listId'
+    name: 'RestoplanProject'
+    id: 'RestoplanProject'
+    partitionKey: '/ownerId'
   }
 ]
 
