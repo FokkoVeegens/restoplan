@@ -360,8 +360,8 @@
       },
       "Swashbuckle.AspNetCore.SwaggerUI": {
         "type": "Transitive",
-        "resolved": "10.3.1",
-        "contentHash": "kXuMIVJBDD6qMwG78VUrKy4x5Ke98HU0Q023Sf2iSBO/x45c5BuByYPAExIs9UeVsjdGGgvLWU5jK8l6MO2Z0Q=="
+        "resolved": "11.0.1",
+        "contentHash": "Mu0j015xm7W/Axz6J6bXrh+/qEiyUGQUIGrWWvivv732yO1LtnmyV3zRwWB1dOFvlrU/CWUZqIYe1+hIcsCacg=="
       },
       "System.ClientModel": {
         "type": "Transitive",
@@ -429,7 +429,7 @@
           "Newtonsoft.Json": "[13.0.4, )",
           "OpenTelemetry.Api": "[1.22.0, )",
           "Swashbuckle.AspNetCore": "[10.3.1, )",
-          "Swashbuckle.AspNetCore.SwaggerUI": "[10.3.1, )"
+          "Swashbuckle.AspNetCore.SwaggerUI": "[11.0.1, )"
         }
       }
     }
