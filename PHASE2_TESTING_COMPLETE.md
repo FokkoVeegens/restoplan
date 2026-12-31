@@ -1,5 +1,7 @@
 # Phase 2: Automated Testing Summary
 
+This is a historical implementation summary. For current local and CI commands and the real sign-in release check, use the [testing guide](./tests/README.md).
+
 ## Overview
 
 Phase 2 JWT Bearer authentication implementation is complete with comprehensive automated testing. All tests pass successfully.
@@ -105,24 +107,7 @@ Two tasks available via `Ctrl+Shift+P > Tasks: Run Task`:
 
 ## Manual Token Testing (For Phase 1 → 2 Validation)
 
-To test remaining checklist items, get a real token:
-
-1. **Start API**: `dotnet run` from `src/api/`
-2. **Open Swagger UI**: `http://localhost:3100/`
-3. **Sign In**: Click OAuth2 button → Email OTP
-4. **Acquire Token**: Copy from Authorization header
-5. **Test Endpoints**:
-   ```bash
-   # Test with valid token (expect 200)
-   curl -i http://localhost:3100/projects \
-     -H "Authorization: Bearer <token>"
-   
-   # Test with wrong scope (expect 403)
-   # (Requires manually removing scope from token)
-   
-   # Test with wrong issuer (expect 401)
-   # (Requires token from different tenant)
-   ```
+Follow the [real External ID sign-in check](./tests/README.md#before-release-verify-real-external-id-sign-in). Use the registered client's authenticated request rather than copying bearer tokens from browser tools.
 
 ## Configuration
 
@@ -158,4 +143,4 @@ Phase 1 values (from `azd env get-values`):
 
 - [Phase 2 API Auth Documentation](../docs/PHASE2_API_AUTH.md)
 - [Microsoft.Identity.Web for External ID](https://learn.microsoft.com/entra/external-id/customers/how-to-protect-web-api-dotnet-core)
-- [Test Automation Guide](README.md)
+- [Test Automation Guide](./tests/README.md)

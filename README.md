@@ -159,6 +159,10 @@ The following are already configured for local development:
 
 Source: https://learn.microsoft.com/en-us/azure/developer/azure-developer-cli/debug?pivots=ide-vs-code
 
+#### Testing and release verification
+
+See the [testing guide](./tests/README.md) for local checks, the authenticated GitHub Actions smoke test, and manual External ID sign-in verification before release.
+
 ### Quickstart
 To learn how to get started with any template, follow the steps in [this quickstart](https://learn.microsoft.com/azure/developer/azure-developer-cli/get-started?tabs=localinstall&pivots=programming-language-csharp) with this template (`Azure-Samples/todo-csharp-cosmos-sql`).
 
