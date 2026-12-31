@@ -11,7 +11,7 @@ public sealed class RestoplanEndpointsExtensionsTests
     [TestMethod]
     public void MapRestoplanApi_MapsAllProjectEndpoints()
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.Services.AddSingleton<ProjectsRepository>();
         using var app = builder.Build();
         app.MapGroup("/projects").MapRestoplanApi();
